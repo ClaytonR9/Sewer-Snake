@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sewer Snake</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a grimy, playful arcade game
+   IDEA a riveted sewer maintenance panel with a live view into the pipes
+   PICTURE the maze of pipes itself, full width, snakes and swordsmen moving in it
+   COLOUR sewer black-green ground, pipe steel, sludge green; lime player, rival purple, swordsman red
+   TYPE Bungee for the stencilled sign + Rubik for HUD and text
+   LAYOUT title and gauges in one strip, maze full width below, legend and d-pad under it; phone stacks */
+:root{color-scheme:dark;--bg:#0b110f;--plate:#1d2824;--plate2:#26332e;--edge:#3d4f48;--ink:#e6efe9;--soft:#9fb3aa;--lime:#c6f432;--rival:#a46bff;--red:#ff5148;--gold:#ffc83d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1120px;margin:0 auto;padding:16px max(16px,3vw) 28px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:12px}
+h1{font:400 clamp(30px,5vw,46px)/1.05 Bungee,Impact,sans-serif;margin:0;color:var(--lime);letter-spacing:-.01em;text-shadow:0 3px 0 #2f4a12}
+.sub{margin:4px 0 0;color:var(--soft);font-size:15px}
+.hud{display:flex;flex-wrap:wrap;gap:8px}
+.g{background:var(--plate);border:1px solid var(--edge);border-radius:8px;padding:6px 12px;min-width:84px}
+.g b{display:block;font:400 22px/1.1 Bungee,Impact,sans-serif;font-variant-numeric:tabular-nums}
+.g span{font-size:13px;color:var(--soft)}
+.g.big{min-width:190px}
+.bar{height:8px;background:#0d1512;border-radius:4px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--lime),var(--gold));transition:width .3s}
+.stage{position:relative;border:6px solid #33433d;border-radius:12px;background:#121a17;box-shadow:inset 0 0 0 2px #0a0f0d,0 0 0 2px #1a2420}
+.stage::before,.stage::after{content:"";position:absolute;top:-4px;width:8px;height:8px;border-radius:50%;background:#7d918a;box-shadow:0 calc(100% + 0px) 0 #7d918a}
+.stage::before{left:-4px}.stage::after{right:-4px}
+canvas{display:block;margin:0 auto;border-radius:6px;touch-action:none}
+.ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(6,10,8,.72);border-radius:6px;padding:16px}
+.ov[hidden]{display:none}
+.card{max-width:440px;text-align:center;background:var(--plate);border:2px solid var(--edge);border-radius:12px;padding:20px 22px}
+.card h2{font:400 clamp(24px,4vw,34px)/1.05 Bungee,Impact,sans-serif;margin:0 0 8px;color:var(--lime)}
+.card p{margin:0 0 14px;color:var(--soft);font-size:15px}
+.card ul{text-align:left;margin:0 0 16px;padding-left:18px;font-size:15px}
+.card li{margin:3px 0}
+button{font:600 16px Rubik,system-ui,sans-serif;cursor:pointer;border-radius:8px;border:0;min-height:44px}
+.go{background:var(--lime);color:#14200a;padding:10px 26px;box-shadow:0 4px 0 #5c7a12}
+.go:active{transform:translateY(2px);box-shadow:0 2px 0 #5c7a12}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.msg{min-height:24px;margin:10px 2px 0;font-weight:600;color:var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:8px;color:var(--soft);font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:14px;height:14px;border-radius:50%;flex:none}
+.pad{display:none;grid-template-columns:repeat(3,60px);grid-template-rows:repeat(2,60px);gap:8px;justify-content:center;margin:14px auto 0}
+.pad button{background:var(--plate2);color:var(--ink);border:1px solid var(--edge);font-size:22px}
+.pad button:active{background:#33433d}
+.pad .u{grid-column:2}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
+@media (pointer:coarse),(max-width:700px){.pad{display:grid}}
+@media (max-width:600px){.g{min-width:70px;padding:5px 9px}.g b{font-size:18px}.g.big{min-width:0;flex:1 1 100%}}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Sewer Snake</h1>
+      <p class="sub">Slither the pipes, eat what's smaller, outrun the swords.</p>
+    </div>
+    <div class="hud">
+      <div class="g"><span>Length</span><b id="len">4</b></div>
+      <div class="g"><span>Best</span><b id="best">4</b></div>
+      <div class="g big"><span id="swl">Sword-eater at length 30</span><div class="bar"><i id="swb"></i></div></div>
+    </div>
+  </div>
+  <div class="stage">
+    <canvas id="c" aria-label="Sewer maze game board"></canvas>
+    <div class="ov" id="ov">
+      <div class="card">
+        <h2 id="ovT">Sewer Snake</h2>
+        <p id="ovP">You're a small snake in a big sewer.</p>
+        <ul id="ovL">
+          <li>Arrow keys or WASD to steer forward, left, right, or backwards (swipe or use the pad on a phone)</li>
+          <li>Eat bugs (+1) and rats (+2) to grow</li>
+          <li>Rival snakes with a <b style="color:var(--red)">red</b> number are bigger than you and will eat you; <b style="color:var(--lime)">green</b> ones you can eat</li>
+          <li>Corner portals teleport you: top-left to bottom-right, top-right to bottom-left (and back)</li>
+          <li>Two swordsmen hunt you. Avoid them until you reach length 30, then they're food</li>
+        </ul>
+        <button class="go" id="goBtn">Start slithering</button>
+      </div>
+    </div>
+  </div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+  <div class="legend">
+    <span><i class="sw" style="background:var(--lime)"></i>You</span>
+    <span><i class="sw" style="background:var(--rival)"></i>Rival snakes</span>
+    <span><i class="sw" style="background:var(--red)"></i>Swordsmen</span>
+    <span><i class="sw" style="background:var(--gold)"></i>Bug +1</span>
+    <span><i class="sw" style="background:#a9a39a"></i>Rat +2</span>
+    <span><i class="sw" style="background:#ff4fd8"></i>Portal: top-left / bottom-right</span>
+    <span><i class="sw" style="background:#3ee6ff"></i>Portal: top-right / bottom-left</span>
+    <span>Space to pause</span>
+  </div>
+  <div class="pad" aria-label="Direction pad">
+    <button class="u" data-d="0,-1" aria-label="Up">&#9650;</button>
+    <button class="l" data-d="-1,0" aria-label="Left">&#9664;</button>
+    <button class="d" data-d="0,1" aria-label="Down">&#9660;</button>
+    <button class="r" data-d="1,0" aria-label="Right">&#9654;</button>
+  </div>
+</div>
+<script>
+{
+const CW=21,CH=14,COLS=CW*2+1,ROWS=CH*2+1,TICK=125,BIG=30,FOOD_N=15;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const N4=[[1,0],[-1,0],[0,1],[0,-1]];
+let PORT={},grid,open,T=20,dpr=1,bgCanvas,P,enemies,swords,food,state='ready',lastTick=0,tickN=0,best=4,msgTimer=0,distMap;
+try{best=+localStorage.getItem('sewerSnakeBest')||4}catch(e){}
+const rnd=n=>Math.floor(Math.random()*n);
+const isOpen=(x,y)=>x>=0&&y>=0&&x<COLS&&y<ROWS&&grid[y][x]===1;
+const key=(x,y)=>y*COLS+x;
+
+function makeMaze(){
+  grid=Array.from({length:ROWS},()=>Array(COLS).fill(0));
+  const seen=new Set(),st=[[0,0]];seen.add('0,0');grid[1][1]=1;
+  while(st.length){
+    const [cx,cy]=st[st.length-1];
+    const nb=N4.map(([dx,dy])=>[cx+dx,cy+dy]).filter(([x,y])=>x>=0&&y>=0&&x<CW&&y<CH&&!seen.has(x+','+y));
+    if(!nb.length){st.pop();continue}
+    const [nx,ny]=nb[rnd(nb.length)];
+    grid[cy*2+1+(ny-cy)][cx*2+1+(nx-cx)]=1;grid[ny*2+1][nx*2+1]=1;
+    seen.add(nx+','+ny);st.push([nx,ny]);
+  }
+  // braid: remove every dead end so a snake never gets trapped
+  for(let cy=0;cy<CH;cy++)for(let cx=0;cx<CW;cx++){
+    const gx=cx*2+1,gy=cy*2+1;
+    const exits=N4.filter(([dx,dy])=>grid[gy+dy][gx+dx]===1).length;
+    if(exits<=1){
+      const walls=N4.filter(([dx,dy])=>{const x=cx+dx,y=cy+dy;return x>=0&&y>=0&&x<CW&&y<CH&&grid[gy+dy][gx+dx]===0});
+      if(walls.length){const [dx,dy]=walls[rnd(walls.length)];grid[gy+dy][gx+dx]=1}
+    }
+  }
+  // a few extra loops
+  for(let i=0;i<34;i++){
+    const cx=rnd(CW-1),cy=rnd(CH);if(Math.random()<.5)grid[cy*2+1][cx*2+2]=1;else if(cy<CH-1)grid[cy*2+2][cx*2+1]=1;
+  }
+  open=[];for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)if(grid[y][x])open.push({x,y});
+  // corner teleport portals: top-left <-> bottom-right, top-right <-> bottom-left
+  const TL=[1,1],TR=[COLS-2,1],BL=[1,ROWS-2],BR=[COLS-2,ROWS-2];
+  PORT={};PORT[key(...TL)]={x:BR[0],y:BR[1],c:0};PORT[key(...BR)]={x:TL[0],y:TL[1],c:0};PORT[key(...TR)]={x:BL[0],y:BL[1],c:1};PORT[key(...BL)]={x:TR[0],y:TR[1],c:1};
+}
+const isPortal=(x,y)=>!!PORT[key(x,y)];
+function dest(x,y){const p=PORT[key(x,y)];return p?{x:p.x,y:p.y}:{x,y}}
+
+function bfs(sx,sy){
+  const d=new Int16Array(COLS*ROWS).fill(-1),q=[[sx,sy]];d[key(sx,sy)]=0;
+  for(let i=0;i<q.length;i++){const [x,y]=q[i];for(const [dx,dy] of N4){if(!isOpen(x+dx,y+dy))continue;const t=dest(x+dx,y+dy),nx=t.x,ny=t.y;if(d[key(nx,ny)]<0){d[key(nx,ny)]=d[key(x,y)]+1;q.push([nx,ny])}}}
+  return d;
+}
+
+function occupied(x,y){
+  if(P.body.some(s=>s.x===x&&s.y===y))return true;
+  if(enemies.some(e=>e.alive&&e.body.some(s=>s.x===x&&s.y===y)))return true;
+  return isPortal(x,y)||food.some(f=>f.x===x&&f.y===y);
+}
+function farTile(min){
+  const d=bfs(P.body[0].x,P.body[0].y);
+  const c=open.filter(t=>d[key(t.x,t.y)]>=min&&!occupied(t.x,t.y));
+  return c.length?c[rnd(c.length)]:open[rnd(open.length)];
+}
+function makeSnake(len,tile){return{body:Array.from({length:len},()=>({x:tile.x,y:tile.y})),prev:[],dir:[0,0],alive:true,respawnAt:0,hue:250+rnd(50)}}
+function addFood(){
+  for(let tries=0;tries<200;tries++){const t=open[rnd(open.length)];if(!occupied(t.x,t.y)){food.push({x:t.x,y:t.y,rat:Math.random()<.3,ph:Math.random()*6});return}}
+}
+
+function reset(){
+  makeMaze();
+  const s={x:Math.floor(CW/2)*2+1,y:Math.floor(CH/2)*2+1};
+  P={body:Array.from({length:4},()=>({...s})),prev:[],dir:[1,0],want:[1,0],grow:0};
+  enemies=[];food=[];
+  for(const len of [9,13,19,24])enemies.push(makeSnake(len,farTile(14)));
+  swords=[0,1].map(()=>{const t=farTile(18);return{x:t.x,y:t.y,px:t.x,py:t.y,alive:true,respawnAt:0,ph:Math.random()*6,face:1}});
+  for(let i=0;i<FOOD_N;i++)addFood();
+  tickN=0;buildBg();hud();
+}
+
+function snap(){P.prev=P.body.map(s=>({...s}));for(const e of enemies)e.prev=e.body.map(s=>({...s}));for(const w of swords){w.px=w.x;w.py=w.y}}
+
+function step(o,dx,dy,grow){
+  const h=o.body[0],nh=dest(h.x+dx,h.y+dy);
+  o.body.unshift(nh);if(grow>0)return grow-1;o.body.pop();return 0;
+}
+
+function tick(now){
+  tickN++;snap();
+  // player
+  const h=P.body[0];let d=null;
+  if(isOpen(h.x+P.want[0],h.y+P.want[1]))d=P.want;else if(isOpen(h.x+P.dir[0],h.y+P.dir[1]))d=P.dir;
+  if(d){P.dir=d;P.grow=step(P,d[0],d[1],P.grow)}
+  eatFood(P,true);
+  for(const e of enemies)if(e.alive)checkSnake(e);
+  for(const w of swords)if(w.alive)checkSword(w);
+  if(state!=='play')return;
+  distMap=bfs(P.body[0].x,P.body[0].y);
+  const plen=P.body.length;
+  for(const e of enemies){
+    if(!e.alive){if(now>e.respawnAt){const len=Math.max(7,Math.min(45,plen-3+rnd(12)));Object.assign(e,makeSnake(len,farTile(16)));say('A new '+len+'-long snake slid into the pipes')}continue}
+    if(Math.random()<.18)continue;
+    const eh=e.body[0];
+    let opts=N4.filter(([dx,dy])=>isOpen(eh.x+dx,eh.y+dy)&&!(dx===-e.dir[0]&&dy===-e.dir[1]));
+    if(!opts.length)opts=N4.filter(([dx,dy])=>isOpen(eh.x+dx,eh.y+dy));
+    const pd=distMap[key(eh.x,eh.y)],bigger=e.body.length>plen;
+    let pick;
+    if(pd>=0&&pd<9&&Math.random()<.55){
+      const sc=([dx,dy])=>{const q=dest(eh.x+dx,eh.y+dy);return distMap[key(q.x,q.y)]};
+      opts.sort((a,b)=>bigger?sc(a)-sc(b):sc(b)-sc(a));pick=opts[0];
+    }else{
+      const straight=opts.find(([dx,dy])=>dx===e.dir[0]&&dy===e.dir[1]);
+      pick=straight&&Math.random()<.6?straight:opts[rnd(opts.length)];
+    }
+    e.dir=pick;step(e,pick[0],pick[1],0);
+    eatFood(e,false);
+    checkSnake(e);if(state!=='play')return;
+  }
+  for(const w of swords){
+    if(!w.alive){if(now>w.respawnAt){const t=farTile(18);Object.assign(w,{x:t.x,y:t.y,px:t.x,py:t.y,alive:true});say('Another swordsman climbed down a ladder')}continue}
+    if(!(tickN%2===0||Math.random()<.12))continue;
+    const scared=plen>=BIG,pd=distMap[key(w.x,w.y)];
+    let opts=N4.filter(([dx,dy])=>isOpen(w.x+dx,w.y+dy));
+    let pick;
+    if(pd>=0&&pd<15&&Math.random()<.85){
+      const sc=([dx,dy])=>{const q=dest(w.x+dx,w.y+dy);return distMap[key(q.x,q.y)]};
+      opts.sort((a,b)=>scared?sc(b)-sc(a):sc(a)-sc(b));pick=opts[0];
+    }else pick=opts[rnd(opts.length)];
+    const q=dest(w.x+pick[0],w.y+pick[1]);w.x=q.x;w.y=q.y;if(pick[0])w.face=pick[0];
+    checkSword(w);if(state!=='play')return;
+  }
+  while(food.length<FOOD_N)addFood();
+  hud();
+}
+
+function eatFood(o,isPlayer){
+  const h=o.body[0],i=food.findIndex(f=>f.x===h.x&&f.y===h.y);
+  if(i<0)return;
+  const f=food.splice(i,1)[0];
+  if(isPlayer)P.grow+=f.rat?2:1;
+  else if(o.body.length<45)o.body.push({...o.body[o.body.length-1]});
+}
+
+function checkSnake(e){
+  const ph=P.body[0],eh=e.body[0];
+  const hit=e.body.some(s=>s.x===ph.x&&s.y===ph.y)||P.body.some(s=>s.x===eh.x&&s.y===eh.y);
+  if(!hit)return;
+  const el=e.body.length,pl=P.body.length;
+  if(el>=pl){die(el===pl?'Tie! A '+el+'-long snake matched you, and you have to be bigger to win.':'Gulp. A '+el+'-long sewer snake swallowed you.')}
+  else{const gain=Math.ceil(el/2);P.grow+=gain;e.alive=false;e.respawnAt=performance.now()+5000;say('You ate a '+el+'-long snake! +'+gain)}
+}
+function checkSword(w){
+  if(!P.body.some(s=>s.x===w.x&&s.y===w.y))return;
+  if(P.body.length>=BIG){P.grow+=4;w.alive=false;w.respawnAt=performance.now()+8000;say('You swallowed a swordsman whole! +4')}
+  else die('A swordsman got you. Reach length '+BIG+' to turn the tables.');
+}
+
+function die(why){
+  state='dead';
+  $('ovT').textContent='Eaten!';$('ovP').textContent=why+' You reached length '+P.body.length+'.';
+  $('ovL').hidden=true;$('goBtn').textContent='Play again';$('ov').hidden=false;$('goBtn').focus();
+}
+function say(t){$('msg').textContent=t;clearTimeout(msgTimer);msgTimer=setTimeout(()=>$('msg').textContent='',3500)}
+function hud(){
+  const l=P.body.length+P.grow;
+  if(l>best){best=l;try{localStorage.setItem('sewerSnakeBest',best)}catch(e){}}
+  $('len').textContent=l;$('best').textContent=best;
+  $('swb').style.width=Math.min(100,l/BIG*100)+'%';
+  $('swl').textContent=l>=BIG?'Sword-eater: swordsmen are food':'Sword-eater at length '+BIG+' ('+(BIG-l)+' to go)';
+}
+
+function start(){reset();state='play';$('ov').hidden=true;$('ovL').hidden=false;lastTick=performance.now();say('Find food. Stay away from red numbers and swords.')}
+$('goBtn').onclick=()=>start();
+
+// input
+const turn=(dx,dy)=>{
+  if(state!=='play')return;
+  if(dx===-P.dir[0]&&dy===-P.dir[1]&&P.body.length>1){
+    // reverse: the tail becomes the head and the snake slithers backwards
+    P.body.reverse();P.prev.reverse();
+    const a=P.body[0],b=P.body.find(s=>s.x!==a.x||s.y!==a.y);
+    const v=b?[a.x-b.x,a.y-b.y]:null;
+    P.dir=v&&Math.abs(v[0])+Math.abs(v[1])===1?v:[dx,dy];
+  }
+  P.want=[dx,dy];
+};
+addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  const m={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]}[k];
+  if(m){e.preventDefault();turn(...m);return}
+  if(k===' '||k==='enter'){
+    if(e.target.tagName==='BUTTON')return;
+    e.preventDefault();
+    if(state==='play'){state='pause';$('ovT').textContent='Paused';$('ovP').textContent='Catch your breath. The sewer waits.';$('ovL').hidden=true;$('goBtn').textContent='Resume';$('ov').hidden=false}
+    else if(state==='pause'){state='play';$('ov').hidden=true;lastTick=performance.now()}
+    else start();
+  }
+});
+$('goBtn').addEventListener('click',e=>{if(state==='pause'){state='play';$('ov').hidden=true;lastTick=performance.now();e.stopImmediatePropagation()}},true);
+document.querySelectorAll('.pad button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();const [x,y]=b.dataset.d.split(',').map(Number);turn(x,y)}));
+let sx=0,sy=0;
+cv.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+cv.addEventListener('touchend',e=>{const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;Math.abs(dx)>Math.abs(dy)?turn(Math.sign(dx),0):turn(0,Math.sign(dy))});
+
+// drawing
+function resize(){
+  const w=cv.parentElement.clientWidth;
+  T=Math.max(8,Math.floor(w/COLS));dpr=window.devicePixelRatio||1;
+  cv.width=COLS*T*dpr;cv.height=ROWS*T*dpr;cv.style.width=COLS*T+'px';cv.style.height=ROWS*T+'px';
+  buildBg();
+}
+function buildBg(){
+  if(!grid)return;
+  bgCanvas=document.createElement('canvas');bgCanvas.width=COLS*T*dpr;bgCanvas.height=ROWS*T*dpr;
+  const b=bgCanvas.getContext('2d');b.scale(dpr,dpr);
+  b.fillStyle='#161d1a';b.fillRect(0,0,COLS*T,ROWS*T);
+  b.strokeStyle='#1f2925';b.lineWidth=1;
+  for(let y=0;y<ROWS*T;y+=T/2){b.beginPath();b.moveTo(0,y);b.lineTo(COLS*T,y);b.stroke();for(let x=((y/(T/2))%2)*T/2;x<COLS*T;x+=T){b.beginPath();b.moveTo(x,y);b.lineTo(x,y+T/2);b.stroke()}}
+  const pw=T*.14;
+  for(const {x,y} of open){
+    const X=x*T,Y=y*T;
+    const g=b.createLinearGradient(X,Y,X,Y+T);g.addColorStop(0,'#2c3b35');g.addColorStop(1,'#22302b');
+    b.fillStyle=g;b.fillRect(X,Y,T,T);
+    b.fillStyle='rgba(98,150,60,.28)';
+    const hz=isOpen(x-1,y)||isOpen(x+1,y),vt=isOpen(x,y-1)||isOpen(x,y+1);
+    if(hz)b.fillRect(X,Y+T*.38,T,T*.24);if(vt)b.fillRect(X+T*.38,Y,T*.24,T);
+    b.fillStyle='#6d837c';
+    if(!isOpen(x,y-1))b.fillRect(X,Y,T,pw);if(!isOpen(x,y+1))b.fillRect(X,Y+T-pw,T,pw);
+    if(!isOpen(x-1,y))b.fillRect(X,Y,pw,T);if(!isOpen(x+1,y))b.fillRect(X+T-pw,Y,pw,T);
+    b.fillStyle='rgba(255,255,255,.18)';
+    if(!isOpen(x,y-1))b.fillRect(X,Y,T,pw*.35);if(!isOpen(x-1,y))b.fillRect(X,Y,pw*.35,T);
+    if((x*7+y*13)%11===0){b.fillStyle='#0f1513';b.beginPath();b.arc(X+T/2,Y+T/2,T*.28,0,7);b.fill();b.strokeStyle='#4d5f58';b.lineWidth=1.5;for(let i=-1;i<=1;i++){b.beginPath();b.moveTo(X+T/2+i*T*.12,Y+T*.26);b.lineTo(X+T/2+i*T*.12,Y+T*.74);b.stroke()}}
+    if((x*3+y*5)%9===0&&!isOpen(x,y-1)){b.fillStyle='#9aaea7';b.beginPath();b.arc(X+T*.2,Y+pw/2,pw*.3,0,7);b.arc(X+T*.8,Y+pw/2,pw*.3,0,7);b.fill()}
+  }
+}
+const lerp=(a,b,t)=>a+(b-a)*t;
+function pts(o,t){return o.body.map((s,i)=>{let p=o.prev[i]||o.prev[o.prev.length-1]||s;if(Math.abs(p.x-s.x)+Math.abs(p.y-s.y)>1)p=s;return[(lerp(p.x,s.x,t)+.5)*T,(lerp(p.y,s.y,t)+.5)*T]})}
+function drawSnake(o,t,body,stripe,width,label,labelCol){
+  const p=pts(o,t);
+  ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=width+3;line(p,1.5);
+  ctx.strokeStyle=body;ctx.lineWidth=width;line(p,0);
+  ctx.strokeStyle=stripe;ctx.lineWidth=width*.32;ctx.setLineDash([T*.35,T*.45]);line(p,0);ctx.setLineDash([]);
+  const [hx,hy]=p[0],d=o.dir&&(o.dir[0]||o.dir[1])?o.dir:[1,0];
+  ctx.fillStyle=body;ctx.beginPath();ctx.ellipse(hx,hy,width*.62,width*.62,0,0,7);ctx.fill();
+  const ex=-d[1],ey=d[0];
+  for(const s of [-1,1]){const x=hx+d[0]*width*.22+ex*s*width*.28,y=hy+d[1]*width*.22+ey*s*width*.28;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,width*.17,0,7);ctx.fill();ctx.fillStyle='#111';ctx.beginPath();ctx.arc(x+d[0]*width*.06,y+d[1]*width*.06,width*.09,0,7);ctx.fill()}
+  if(Math.sin(performance.now()/180)>.2){ctx.strokeStyle='#ff3b5c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hx+d[0]*width*.6,hy+d[1]*width*.6);ctx.lineTo(hx+d[0]*width*1.05,hy+d[1]*width*1.05);ctx.stroke()}
+  if(label){
+    const fs=Math.max(11,T*.55);ctx.font='700 '+fs+'px Rubik,sans-serif';const tw=ctx.measureText(label).width+10;
+    const lx=Math.min(Math.max(hx-tw/2,2),COLS*T-tw-2),ly=Math.max(hy-width-fs-6,2);
+    ctx.fillStyle=labelCol;ctx.beginPath();ctx.roundRect(lx,ly,tw,fs+6,5);ctx.fill();
+    ctx.fillStyle='#0b110f';ctx.textBaseline='top';ctx.fillText(label,lx+5,ly+3);
+  }
+}
+function line(p,off){ctx.beginPath();ctx.moveTo(p[p.length-1][0]+off,p[p.length-1][1]+off);for(let i=p.length-2;i>=0;i--){const j=Math.abs(p[i][0]-p[i+1][0])+Math.abs(p[i][1]-p[i+1][1])>T*1.5;(j?ctx.moveTo:ctx.lineTo).call(ctx,p[i][0]+off,p[i][1]+off)}ctx.stroke()}
+function drawPortals(now){
+  const cols=[['#ff4fd8','#ffb3f1'],['#3ee6ff','#b8f7ff']];
+  for(const k in PORT){
+    const x=(k%COLS+.5)*T,y=(Math.floor(k/COLS)+.5)*T,[c1,c2]=cols[PORT[k].c],r=T*.44;
+    const g=ctx.createRadialGradient(x,y,1,x,y,r);g.addColorStop(0,'#05080a');g.addColorStop(.6,c1+'55');g.addColorStop(1,c1+'00');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r*1.25,0,7);ctx.fill();
+    ctx.lineWidth=Math.max(2,T*.09);
+    for(let i=0;i<3;i++){const a=now/400*(i%2?-1:1)+i*2.1;ctx.strokeStyle=i?c2:c1;ctx.beginPath();ctx.arc(x,y,r*(1-i*.25),a,a+3.6);ctx.stroke()}
+  }
+}
+function drawFood(f,now){
+  const x=(f.x+.5)*T,y=(f.y+.5)*T+Math.sin(now/300+f.ph)*T*.06;
+  if(f.rat){
+    ctx.strokeStyle='#d99a9a';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x-T*.25,y);ctx.quadraticCurveTo(x-T*.45,y-T*.2,x-T*.42,y+T*.18);ctx.stroke();
+    ctx.fillStyle='#a9a39a';ctx.beginPath();ctx.ellipse(x,y,T*.28,T*.17,0,0,7);ctx.fill();
+    ctx.fillStyle='#d6cfc4';ctx.beginPath();ctx.arc(x+T*.12,y-T*.13,T*.07,0,7);ctx.fill();
+    ctx.fillStyle='#111';ctx.beginPath();ctx.arc(x+T*.2,y-T*.03,T*.03,0,7);ctx.fill();
+  }else{
+    ctx.fillStyle='rgba(255,200,61,.25)';ctx.beginPath();ctx.arc(x,y,T*.32,0,7);ctx.fill();
+    ctx.strokeStyle='#3b2a0c';ctx.lineWidth=1.2;for(const s of [-1,0,1]){ctx.beginPath();ctx.moveTo(x-T*.18,y+s*T*.08);ctx.lineTo(x+T*.18,y+s*T*.08+(s?s*T*.06:0));ctx.stroke()}
+    ctx.fillStyle='#ffc83d';ctx.beginPath();ctx.ellipse(x,y,T*.13,T*.18,0,0,7);ctx.fill();
+    ctx.fillStyle='#8a5a12';ctx.fillRect(x-T*.13,y-T*.02,T*.26,T*.04);
+  }
+}
+function drawSword(w,t,now){
+  const jt=Math.abs(w.px-w.x)+Math.abs(w.py-w.y)>1?1:t,x=(lerp(w.px,w.x,jt)+.5)*T,y=(lerp(w.py,w.y,jt)+.5)*T,scared=P.body.length>=BIG;
+  if(!scared){ctx.fillStyle='rgba(255,81,72,.18)';ctx.beginPath();ctx.arc(x,y,T*.75,0,7);ctx.fill()}
+  ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(x+2,y+T*.3,T*.32,T*.12,0,0,7);ctx.fill();
+  const sw=Math.sin(now/120+w.ph)*.9;
+  ctx.save();ctx.translate(x,y);ctx.rotate(-.6+sw);
+  ctx.strokeStyle='#dfe7ea';ctx.lineWidth=Math.max(2,T*.09);ctx.beginPath();ctx.moveTo(w.face*T*.15,0);ctx.lineTo(w.face*T*.75,-T*.15);ctx.stroke();
+  ctx.strokeStyle='#7a5a2a';ctx.lineWidth=Math.max(2,T*.12);ctx.beginPath();ctx.moveTo(w.face*T*.1,T*.06);ctx.lineTo(w.face*T*.2,-T*.06);ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle=scared?'#b88a86':'#d8342c';ctx.beginPath();ctx.roundRect(x-T*.24,y-T*.12,T*.48,T*.42,T*.12);ctx.fill();
+  ctx.fillStyle='#f0c7a0';ctx.beginPath();ctx.arc(x,y-T*.22,T*.17,0,7);ctx.fill();
+  ctx.fillStyle='#8c9aa0';ctx.beginPath();ctx.arc(x,y-T*.27,T*.17,Math.PI,0);ctx.fill();
+  if(scared){ctx.fillStyle='#fff';ctx.font='700 '+Math.max(11,T*.6)+'px Rubik,sans-serif';ctx.textBaseline='bottom';ctx.fillText('!',x+T*.25,y-T*.35)}
+}
+function render(now){
+  const t=state==='play'?Math.min(1,(now-lastTick)/TICK):1;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  if(bgCanvas)ctx.drawImage(bgCanvas,0,0,COLS*T,ROWS*T);
+  drawPortals(now);
+  for(const f of food)drawFood(f,now);
+  const pl=P.body.length;
+  for(const e of enemies)if(e.alive){
+    const big=e.body.length>=pl,w=T*Math.min(.85,.45+e.body.length/90);
+    drawSnake(e,t,'hsl('+e.hue+' 55% 52%)','hsl('+e.hue+' 60% 30%)',w,String(e.body.length),big?'#ff5148':'#c6f432');
+  }
+  for(const w of swords)if(w.alive)drawSword(w,t,now);
+  drawSnake(P,t,'#c6f432','#4d7a12',T*Math.min(.85,.5+pl/90),null);
+}
+function loop(now){
+  if(state==='play'&&now-lastTick>=TICK){lastTick=now;tick(now)}
+  if(P)render(now);
+  requestAnimationFrame(loop);
+}
+const ro=new ResizeObserver(resize);ro.observe(cv.parentElement);
+reset();resize();
+// posed opening scene: let the sewer settle a few moves before the player starts
+state='play';for(let i=0;i<8&&state==='play';i++)tick(performance.now());P.body=Array.from({length:4},()=>({x:Math.floor(CW/2)*2+1,y:Math.floor(CH/2)*2+1}));P.prev=[];P.grow=0;P.dir=[1,0];P.want=[1,0];state='ready';hud();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
